@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ERC-20 Balance Viewer</title>
+    <script src="https://cdn.ethers.io/lib/ethers-5.2.umd.min.js" type="application/javascript"></script>
+    <style>
+        body { font-family: sans-serif; margin: 50px; text-align: center; background-color: #f4f7f6; }
+        .container { background-color: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 400px; margin: auto; }
+        button { background-color: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; margin-top: 10px; }
+        button:hover { background-color: #0056b3; }
+        #status { margin-top: 20px; font-weight: bold; color: #333; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Simple Token Balance Viewer</h1>
+        <p>Please connect with MetaMask or a compatible wallet.</p>
+        
+        <button id="connectButton" onclick="connectWallet()">Connect Wallet</button>
+        
+        <div id="status">Waiting for connection...</div>
+    </div>
+
+    <script>
+        // *** Configuration Section ***
+        const TOKEN_ADDRESS = "0x789438072bF00609D9606132007823907c08E730"; // Example Test ERC-20 (Goerli Network)
+        const TOKEN_SYMBOL = "TST";
+        // Standard minimal ERC-20 ABI (For balance and decimals only)
+        const ABI = [
+            "function balanceOf(address owner) view returns (uint256)",
+            "function decimals() view returns (uint8)"
+        ];
+        // *****************************
+
+        let provider;
+        let signer;
+        let tokenContract;
+
+        async function connectWallet() {
+            if (typeof window.ethereum !== 'undefined') {
+                try {
+                    // 1. Get the Ethereum provider
+                    provider = new ethers.providers.Web3Provider(window.ethereum);
+                    
+                    // 2. Request wallet connection permission from the user
+                    await provider.send("eth_requestAccounts", []);
+                    
+                    // 3. Get the connected account
+                    signer = provider.getSigner();
+                    const address = await signer.getAddress();
+                    document.getElementById('connectButton').innerText = "Connected: " + address.substring(0, 6) + "...";
+                    
+                    // 4. Create the token contract instance
+                    tokenContract = new ethers.Contract(TOKEN_ADDRESS, ABI, provider);
+
+                    // 5. Query the balance
+                    await checkBalance(address);
+
+                } catch (error) {
+                    console.error("Wallet connection error:", error);
+                    document.getElementById('status').innerHTML = '<span style="color:red;">Connection Error! Check the console.</span>';
+                }
+            } else {
+                document.getElementById('status').innerHTML = '<span style="color:red;">MetaMask not found! Please install a Web3 wallet.</span>';
+            }
+        }
+
+        async function checkBalance(ownerAddress) {
+            try {
+                // Get the token's number of decimal places
+                const decimals = await tokenContract.decimals();
+                
+                // Get the token balance (in Big Number format)
+                const balanceBigNumber = await tokenContract.balanceOf(ownerAddress);
+
+                // Convert the balance to a readable decimal format
+                const balance = ethers.utils.formatUnits(balanceBigNumber, decimals);
+
+                document.getElementById('status').innerHTML = `
+                    Wallet Address: ${ownerAddress}<br>
+                    <span style="color:#28a745;">Your ${TOKEN_SYMBOL} Balance: <b>${parseFloat(balance).toFixed(4)} ${TOKEN_SYMBOL}</b></span><br>
+                    <small>Contract Address: ${TOKEN_ADDRESS.substring(0, 10)}...</small>
+                `;
+
+            } catch (error) {
+                console.error("Balance query error:", error);
+                document.getElementById('status').innerHTML = '<span style="color:red;">Error querying balance. (Are you on the correct network?)</span>';
+            }
+        }
+    </script>
+</body>
+</html>
